@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Psychologist Dashboard — Mood Garden</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <nav class="sidenav" style="width:220px;">
+      <a href="/psychologist-dashboard.html" class="brand"><span class="brand-mark"></span> Mood Garden</a>
+      <div class="small" style="color:#A9BE9E; padding: 8px 14px;">Psychologist Portal</div>
+      <a href="#" id="logout-link">🚪 Logout</a>
+    </nav>
+    <main class="main-content">
+      <h2>Shared Student Reports</h2>
+      <p class="text-muted">Only students who have explicitly granted consent appear here.</p>
+
+      <div id="students-list" class="card-grid grid-2 mb-24"></div>
+
+      <div id="report-view" class="card hidden">
+        <button class="btn btn-ghost btn-sm" id="back-btn">← Back to list</button>
+        <h3 id="report-name" class="mt-16">—</h3>
+        <p class="small text-muted">Mood trend: <strong id="report-trend">—</strong></p>
+        <canvas id="report-chart" height="90"></canvas>
+        <h4 class="mt-24">Recent check-ins</h4>
+        <div id="report-checkins"></div>
+      </div>
+    </main>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+  <script src="/static/js/api.js"></script>
+  <script>
+    if (Auth.requireRole("psychologist", "/psychologist-login.html")) { loadStudents(); }
+
+    document.getElementById("logout-link").addEventListener("click", async (e) => {
+      e.preventDefault();
+      try { await apiFetch("/auth/logout", { method: "POST" }); } catch (err) {}
+      Auth.clear();
+      window.location.href = "/psychologist-login.html";
+    });
+
+    async function loadStudents() {
+      const data = await apiFetch("/psychologist/students");
+      const root = document.getElementById("students-list");
+      if (data.students.length === 0) {
+        root.innerHTML = `<div class="card"><p class="text-muted">No students have granted consent yet.</p></div>`;
+        return;
+      }
+      root.innerHTML = data.students.map(s => `
+        <div class="card" style="cursor:pointer;" data-id="${s.id}">
+          <div class="flex-between">
+            <h4 style="margin:0;">${s.name}</h4>
+            ${s.latest_category ? `<span class="badge ${categoryBadgeClass(s.latest_category)}">${s.latest_category}</span>` : ""}
+          </div>
+          <p class="small text-muted">${s.email}</p>
+          <p class="small text-muted">Last check-in: ${s.last_checkin ? formatDate(s.last_checkin) : "—"}</p>
+        </div>
+      `).join("");
+      root.querySelectorAll("[data-id]").forEach(card => {
+        card.addEventListener("click", () => loadReport(card.dataset.id));
+      });
+    }
+
+    let chartInstance = null;
+    async function loadReport(studentId) {
+      const data = await apiFetch(`/psychologist/students/${studentId}/report`);
+      document.getElementById("students-list").classList.add("hidden");
+      document.getElementById("report-view").classList.remove("hidden");
+      document.getElementById("report-name").textContent = `${data.student.name} (${data.student.email})`;
+      document.getElementById("report-trend").textContent = data.mood_trend;
+
+      const ctx = document.getElementById("report-chart");
+      if (chartInstance) chartInstance.destroy();
+      chartInstance = new Chart(ctx, {
+        type: "line",
+        data: {
+          labels: data.wellness_history.map(h => formatDate(h.timestamp)),
+          datasets: [
+            { label: "Wellness Score", data: data.wellness_history.map(h => h.wellness_score), borderColor: "#45573F", tension: 0.3 },
+            { label: "Stress Level", data: data.wellness_history.map(h => h.stress_level), borderColor: "#C1666B", tension: 0.3 },
+          ],
+        },
+        options: { scales: { y: { min: 0, max: 100 } } },
+      });
+
+      document.getElementById("report-checkins").innerHTML = data.recent_checkins.map(c => `
+        <div class="activity-item">
+          <span>${c.emoji || (c.text ? c.text.slice(0, 60) : c.type)}</span>
+          <span class="small text-muted">${formatDate(c.timestamp)}</span>
+        </div>
+      `).join("") || `<p class="text-muted small">No check-ins yet.</p>`;
+    }
+
+    document.getElementById("back-btn").addEventListener("click", () => {
+      document.getElementById("report-view").classList.add("hidden");
+      document.getElementById("students-list").classList.remove("hidden");
+    });
+  </script>
+</body>
+</html>

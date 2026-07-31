@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nutrition — Mood Garden</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <nav class="sidenav" id="sidenav-root"></nav>
+    <main class="main-content">
+      <h2>Nutrition for Wellness</h2>
+      <p class="text-muted">General wellness guidance — not medical dietary advice.</p>
+
+      <div class="card-grid grid-3">
+        <div class="card"><div class="feature-icon">🍎</div><h4>Fruits</h4><p class="small text-muted">A colorful variety supports energy and focus throughout the day.</p></div>
+        <div class="card"><div class="feature-icon">🥦</div><h4>Vegetables</h4><p class="small text-muted">Aim to fill half your plate with vegetables at main meals.</p></div>
+        <div class="card"><div class="feature-icon">🌾</div><h4>Whole grains</h4><p class="small text-muted">Steadier energy than refined carbs — helpful during long study sessions.</p></div>
+        <div class="card"><div class="feature-icon">🥜</div><h4>Nuts &amp; seeds</h4><p class="small text-muted">A convenient, balanced snack between classes.</p></div>
+        <div class="card"><div class="feature-icon">💧</div><h4>Hydration</h4><p class="small text-muted">Keep a water bottle nearby — even mild dehydration affects mood and focus.</p></div>
+        <div class="card"><div class="feature-icon">🍽️</div><h4>Balanced meals</h4><p class="small text-muted">Regular meals help keep energy and mood steadier across the day.</p></div>
+      </div>
+
+      <div class="card mt-24">
+        <p class="small text-muted" style="margin:0;">This page offers general wellness suggestions only. For personalized dietary needs or concerns, please consult a registered dietitian or physician.</p>
+      </div>
+    </main>
+  </div>
+  <script src="/static/js/api.js"></script>
+  <script src="/static/js/nav.js"></script>
+  <script>if (Auth.requireAuth()) { renderSidenav("Nutrition"); }</script>
+</body>
+</html>

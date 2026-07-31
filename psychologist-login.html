@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Psychologist Login — Mood Garden</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+  <nav class="landing-nav">
+    <a href="/" class="brand"><span class="brand-mark"></span> Mood Garden</a>
+    <div class="links"><a class="link" href="/login.html">Student login</a></div>
+  </nav>
+
+  <div class="card form-card">
+    <span class="chip mb-16">Counselor / Psychologist Portal</span>
+    <h2>Psychologist login</h2>
+    <p class="text-muted">Access is limited to students who have explicitly granted consent.</p>
+    <div id="form-error" class="form-error hidden"></div>
+
+    <form id="login-form">
+      <div class="field"><label>Email</label><input type="email" id="email" required></div>
+      <div class="field"><label>Password</label><input type="password" id="password" required></div>
+      <button type="submit" class="btn btn-primary btn-block" id="submit-btn">Log in</button>
+    </form>
+    <p class="small text-center mt-16">New counselor account? <a href="#" id="show-register">Register here</a></p>
+
+    <form id="register-form" class="hidden mt-16">
+      <hr class="divider">
+      <div class="field"><label>Full name</label><input type="text" id="reg-name" required></div>
+      <div class="field"><label>Email</label><input type="email" id="reg-email" required></div>
+      <div class="field"><label>Password</label><input type="password" id="reg-password" required minlength="8"></div>
+      <div class="field checkbox-field">
+        <input type="checkbox" id="reg-consent" required style="margin-top:3px;">
+        <label style="font-weight:400;">I agree to only access student data with explicit student consent.</label>
+      </div>
+      <button type="submit" class="btn btn-outline btn-block">Create counselor account</button>
+    </form>
+  </div>
+
+  <script src="/static/js/api.js"></script>
+  <script>
+    const errorBox = document.getElementById("form-error");
+
+    document.getElementById("login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      hideError(errorBox);
+      try {
+        const data = await apiFetch("/auth/login", {
+          method: "POST", auth: false,
+          body: { email: document.getElementById("email").value, password: document.getElementById("password").value },
+        });
+        if (data.user.role !== "psychologist") {
+          showError(errorBox, "This account is not a psychologist account. Use the student login instead.");
+          return;
+        }
+        Auth.setSession(data);
+        window.location.href = "/psychologist-dashboard.html";
+      } catch (err) { showError(errorBox, err.message || "Login failed."); }
+    });
+
+    document.getElementById("show-register").addEventListener("click", (e) => {
+      e.preventDefault();
+      document.getElementById("register-form").classList.toggle("hidden");
+    });
+
+    document.getElementById("register-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      hideError(errorBox);
+      try {
+        const data = await apiFetch("/auth/register", {
+          method: "POST", auth: false,
+          body: {
+            name: document.getElementById("reg-name").value,
+            email: document.getElementById("reg-email").value,
+            password: document.getElementById("reg-password").value,
+            privacy_consent: document.getElementById("reg-consent").checked,
+            role: "psychologist",
+          },
+        });
+        Auth.setSession(data);
+        window.location.href = "/psychologist-dashboard.html";
+      } catch (err) { showError(errorBox, err.message || "Could not create account."); }
+    });
+  </script>
+</body>
+</html>

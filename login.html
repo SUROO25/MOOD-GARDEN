@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Log in — Mood Garden</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+  <nav class="landing-nav">
+    <a href="/" class="brand"><span class="brand-mark"></span> Mood Garden</a>
+    <div class="links"><a class="link" href="/register.html">Create account</a></div>
+  </nav>
+
+  <div class="card form-card" id="login-view">
+    <h2>Welcome back</h2>
+    <p class="text-muted">Log in to your private wellness space.</p>
+    <div id="form-error" class="form-error hidden"></div>
+
+    <form id="login-form">
+      <div class="field">
+        <label for="email">Email</label>
+        <input type="email" id="email" required autocomplete="email">
+      </div>
+      <div class="field">
+        <label for="password">Password</label>
+        <input type="password" id="password" required autocomplete="current-password">
+      </div>
+      <button type="submit" class="btn btn-primary btn-block" id="submit-btn">Log in</button>
+    </form>
+    <p class="small text-center mt-16">
+      <a href="#" id="forgot-link">Forgot password?</a>
+    </p>
+    <p class="small text-center">Are you a counselor? <a href="/psychologist-login.html">Psychologist login</a></p>
+  </div>
+
+  <div class="card form-card hidden" id="forgot-view">
+    <h2>Reset your password</h2>
+    <p class="text-muted small">Enter your email, then paste the reset token you receive to set a new password. (No email provider is configured in this demo build — the token is shown directly below for testing.)</p>
+    <div id="forgot-error" class="form-error hidden"></div>
+    <div id="forgot-success" class="form-success hidden"></div>
+
+    <div class="field">
+      <label>Email</label>
+      <input type="email" id="forgot-email">
+    </div>
+    <button class="btn btn-outline btn-block" id="request-reset-btn">Send reset token</button>
+
+    <hr class="divider">
+
+    <div class="field">
+      <label>Reset token</label>
+      <input type="text" id="reset-token">
+    </div>
+    <div class="field">
+      <label>New password</label>
+      <input type="password" id="reset-password" minlength="8">
+    </div>
+    <button class="btn btn-primary btn-block" id="reset-btn">Set new password</button>
+
+    <p class="small text-center mt-16"><a href="#" id="back-to-login">Back to login</a></p>
+  </div>
+
+  <script src="/static/js/api.js"></script>
+  <script>
+    const loginForm = document.getElementById("login-form");
+    const errorBox = document.getElementById("form-error");
+    const submitBtn = document.getElementById("submit-btn");
+
+    loginForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      hideError(errorBox);
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Logging in...";
+      try {
+        const data = await apiFetch("/auth/login", {
+          method: "POST",
+          auth: false,
+          body: {
+            email: document.getElementById("email").value,
+            password: document.getElementById("password").value,
+          },
+        });
+        Auth.setSession(data);
+        window.location.href = data.user.role === "psychologist" ? "/psychologist-dashboard.html" : "/dashboard.html";
+      } catch (err) {
+        showError(errorBox, err.message || "Login failed.");
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Log in";
+      }
+    });
+
+    const loginView = document.getElementById("login-view");
+    const forgotView = document.getElementById("forgot-view");
+    document.getElementById("forgot-link").addEventListener("click", (e) => {
+      e.preventDefault(); loginView.classList.add("hidden"); forgotView.classList.remove("hidden");
+    });
+    document.getElementById("back-to-login").addEventListener("click", (e) => {
+      e.preventDefault(); forgotView.classList.add("hidden"); loginView.classList.remove("hidden");
+    });
+
+    const forgotError = document.getElementById("forgot-error");
+    const forgotSuccess = document.getElementById("forgot-success");
+
+    document.getElementById("request-reset-btn").addEventListener("click", async () => {
+      hideError(forgotError); forgotSuccess.classList.add("hidden");
+      try {
+        const data = await apiFetch("/auth/forgot-password", {
+          method: "POST", auth: false,
+          body: { email: document.getElementById("forgot-email").value },
+        });
+        forgotSuccess.textContent = data.dev_reset_token
+          ? `Reset token (demo mode): ${data.dev_reset_token}`
+          : data.message;
+        forgotSuccess.classList.remove("hidden");
+        if (data.dev_reset_token) document.getElementById("reset-token").value = data.dev_reset_token;
+      } catch (err) {
+        showError(forgotError, err.message || "Something went wrong.");
+      }
+    });
+
+    document.getElementById("reset-btn").addEventListener("click", async () => {
+      hideError(forgotError); forgotSuccess.classList.add("hidden");
+      try {
+        await apiFetch("/auth/reset-password", {
+          method: "POST", auth: false,
+          body: {
+            token: document.getElementById("reset-token").value,
+            password: document.getElementById("reset-password").value,
+          },
+        });
+        forgotSuccess.textContent = "Password updated! You can log in now.";
+        forgotSuccess.classList.remove("hidden");
+      } catch (err) {
+        showError(forgotError, err.message || "Could not reset password.");
+      }
+    });
+  </script>
+</body>
+</html>

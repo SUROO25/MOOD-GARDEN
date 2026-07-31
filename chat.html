@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Chat — Mood Garden</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <nav class="sidenav" id="sidenav-root"></nav>
+    <main class="main-content">
+      <h2>Your AI Wellness Assistant</h2>
+      <p class="text-muted">Available 24×7. Never diagnoses — just here to help you cope, plan, and breathe.</p>
+
+      <div class="card">
+        <div class="chat-window" id="chat-window"></div>
+        <div class="chat-input-row">
+          <button class="btn btn-outline btn-sm" id="chat-mic-btn">🎤</button>
+          <input type="text" id="chat-input" placeholder="Type how you're feeling...">
+          <button class="btn btn-primary" id="chat-send-btn">Send</button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="/static/js/api.js"></script>
+  <script src="/static/js/nav.js"></script>
+  <script>
+    if (Auth.requireAuth()) { renderSidenav("AI Chat"); loadHistory(); }
+
+    const chatWindow = document.getElementById("chat-window");
+
+    function appendBubble(sender, message) {
+      const div = document.createElement("div");
+      div.className = `chat-bubble ${sender}`;
+      div.textContent = message;
+      chatWindow.appendChild(div);
+      chatWindow.scrollTop = chatWindow.scrollHeight;
+    }
+
+    async function loadHistory() {
+      try {
+        const data = await apiFetch("/chat/history");
+        if (data.messages.length === 0) {
+          appendBubble("ai", "Hi! I'm your Mood Garden assistant. How are you feeling right now?");
+        } else {
+          data.messages.forEach(m => appendBubble(m.sender, m.message));
+        }
+      } catch (err) { console.error(err); }
+    }
+
+    async function sendMessage() {
+      const input = document.getElementById("chat-input");
+      const text = input.value.trim();
+      if (!text) return;
+      appendBubble("user", text);
+      input.value = "";
+      const sendBtn = document.getElementById("chat-send-btn");
+      sendBtn.disabled = true;
+      try {
+        const data = await apiFetch("/chat/message", { method: "POST", body: { message: text } });
+        appendBubble("ai", data.reply.message);
+      } catch (err) {
+        appendBubble("ai", "Sorry, I had trouble responding just now. Please try again.");
+      } finally {
+        sendBtn.disabled = false;
+      }
+    }
+
+    document.getElementById("chat-send-btn").addEventListener("click", sendMessage);
+    document.getElementById("chat-input").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") sendMessage();
+    });
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const micBtn = document.getElementById("chat-mic-btn");
+    if (!SpeechRecognition) {
+      micBtn.disabled = true;
+    } else {
+      micBtn.addEventListener("click", () => {
+        const recognition = new SpeechRecognition();
+        recognition.lang = "en-US";
+        recognition.onresult = (event) => {
+          document.getElementById("chat-input").value = event.results[0][0].transcript;
+        };
+        recognition.start();
+      });
+    }
+  </script>
+</body>
+</html>

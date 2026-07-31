@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Profile — Mood Garden</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <nav class="sidenav" id="sidenav-root"></nav>
+    <main class="main-content">
+      <h2>Profile &amp; Privacy</h2>
+
+      <div class="card mb-24">
+        <h3>Your details</h3>
+        <div id="profile-error" class="form-error hidden"></div>
+        <div id="profile-success" class="form-success hidden"></div>
+        <div class="field">
+          <label>Full name</label>
+          <input type="text" id="name">
+        </div>
+        <div class="field">
+          <label>Email</label>
+          <input type="email" id="email" disabled>
+        </div>
+        <button class="btn btn-primary" id="save-profile-btn">Save changes</button>
+      </div>
+
+      <div class="card mb-24">
+        <h3>Privacy &amp; consent</h3>
+        <p class="text-muted small">By default, nobody can see your reports. Turn this on only if you want a psychologist/counselor to review your wellness data.</p>
+        <label class="checkbox-field">
+          <input type="checkbox" id="consent-toggle">
+          <span>Share my wellness reports with a psychologist/counselor</span>
+        </label>
+      </div>
+
+      <div class="card mb-24">
+        <h3>Change password</h3>
+        <div id="password-error" class="form-error hidden"></div>
+        <div id="password-success" class="form-success hidden"></div>
+        <div class="field"><label>Current password</label><input type="password" id="current-password"></div>
+        <div class="field"><label>New password</label><input type="password" id="new-password" minlength="8"></div>
+        <button class="btn btn-outline" id="change-password-btn">Update password</button>
+      </div>
+
+      <div class="card">
+        <h3 style="color: var(--rose);">Danger zone</h3>
+        <p class="text-muted small">Deleting your account permanently removes all your check-ins, chat history, and reports. This can't be undone.</p>
+        <button class="btn btn-danger" id="delete-account-btn">Delete my account</button>
+      </div>
+    </main>
+  </div>
+
+  <script src="/static/js/api.js"></script>
+  <script src="/static/js/nav.js"></script>
+  <script>
+    if (Auth.requireAuth()) { renderSidenav("Profile"); loadProfile(); }
+
+    async function loadProfile() {
+      const data = await apiFetch("/profile");
+      document.getElementById("name").value = data.user.name;
+      document.getElementById("email").value = data.user.email;
+      document.getElementById("consent-toggle").checked = data.user.share_with_psychologist;
+    }
+
+    const profileError = document.getElementById("profile-error");
+    const profileSuccess = document.getElementById("profile-success");
+
+    document.getElementById("save-profile-btn").addEventListener("click", async () => {
+      hideError(profileError); profileSuccess.classList.add("hidden");
+      try {
+        const data = await apiFetch("/profile", { method: "PUT", body: { name: document.getElementById("name").value } });
+        Auth.setSession({ user: data.user });
+        profileSuccess.textContent = "Profile updated.";
+        profileSuccess.classList.remove("hidden");
+      } catch (err) { showError(profileError, err.message); }
+    });
+
+    document.getElementById("consent-toggle").addEventListener("change", async (e) => {
+      try {
+        await apiFetch("/profile/consent", { method: "PUT", body: { share_with_psychologist: e.target.checked } });
+      } catch (err) {
+        alert(err.message || "Could not update consent setting.");
+        e.target.checked = !e.target.checked;
+      }
+    });
+
+    const passwordError = document.getElementById("password-error");
+    const passwordSuccess = document.getElementById("password-success");
+
+    document.getElementById("change-password-btn").addEventListener("click", async () => {
+      hideError(passwordError); passwordSuccess.classList.add("hidden");
+      try {
+        await apiFetch("/profile/password", {
+          method: "PUT",
+          body: {
+            current_password: document.getElementById("current-password").value,
+            new_password: document.getElementById("new-password").value,
+          },
+        });
+        passwordSuccess.textContent = "Password updated.";
+        passwordSuccess.classList.remove("hidden");
+        document.getElementById("current-password").value = "";
+        document.getElementById("new-password").value = "";
+      } catch (err) { showError(passwordError, err.message); }
+    });
+
+    document.getElementById("delete-account-btn").addEventListener("click", async () => {
+      if (!confirm("Are you sure you want to permanently delete your account?")) return;
+      try {
+        await apiFetch("/profile", { method: "DELETE" });
+        Auth.clear();
+        window.location.href = "/";
+      } catch (err) {
+        alert(err.message || "Could not delete account.");
+      }
+    });
+  </script>
+</body>
+</html>

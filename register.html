@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Register — Mood Garden</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+  <nav class="landing-nav">
+    <a href="/" class="brand"><span class="brand-mark"></span> Mood Garden</a>
+    <div class="links"><a class="link" href="/login.html">Log in instead</a></div>
+  </nav>
+
+  <div class="card form-card">
+    <h2>Create your account</h2>
+    <p class="text-muted">Private, encrypted, and yours alone.</p>
+    <div id="form-error" class="form-error hidden"></div>
+
+    <form id="register-form">
+      <div class="field">
+        <label for="name">Full name</label>
+        <input type="text" id="name" required autocomplete="name">
+      </div>
+      <div class="field">
+        <label for="email">Email</label>
+        <input type="email" id="email" required autocomplete="email">
+      </div>
+      <div class="field">
+        <label for="password">Password</label>
+        <input type="password" id="password" required minlength="8" autocomplete="new-password">
+        <div class="field-hint">At least 8 characters.</div>
+      </div>
+      <div class="field">
+        <label for="confirm">Confirm password</label>
+        <input type="password" id="confirm" required minlength="8" autocomplete="new-password">
+      </div>
+      <div class="field checkbox-field">
+        <input type="checkbox" id="consent" required style="margin-top:3px;">
+        <label for="consent" style="font-weight:400;">I consent to Mood Garden storing my check-in data privately and securely. I understand nothing is shared without my explicit permission.</label>
+      </div>
+      <button type="submit" class="btn btn-primary btn-block" id="submit-btn">Create account</button>
+    </form>
+    <p class="small text-center mt-16">Are you a counselor? <a href="/psychologist-login.html">Psychologist login</a></p>
+  </div>
+
+  <script src="/static/js/api.js"></script>
+  <script>
+    const form = document.getElementById("register-form");
+    const errorBox = document.getElementById("form-error");
+    const submitBtn = document.getElementById("submit-btn");
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      hideError(errorBox);
+
+      const password = document.getElementById("password").value;
+      const confirm = document.getElementById("confirm").value;
+      if (password !== confirm) {
+        showError(errorBox, "Passwords do not match.");
+        return;
+      }
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Creating account...";
+      try {
+        const data = await apiFetch("/auth/register", {
+          method: "POST",
+          auth: false,
+          body: {
+            name: document.getElementById("name").value,
+            email: document.getElementById("email").value,
+            password,
+            privacy_consent: document.getElementById("consent").checked,
+          },
+        });
+        Auth.setSession(data);
+        window.location.href = "/dashboard.html";
+      } catch (err) {
+        showError(errorBox, err.message || "Something went wrong. Please try again.");
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Create account";
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+Initial commit: Mood Garden MVP
+
+- Flask backend with JWT auth, SQLite via SQLAlchemy
+- Rule-based wellness scoring engine (mood/sleep/screen/activity -> stress level, wellness score, recommendations)
+- Emoji/text/voice check-ins
+- Rule-based AI wellness chat assistant with crisis-language handling
+- 60-day guided wellness program with activity tracking
+- Consent-gated psychologist portal
+- Full frontend: landing, auth, dashboard, check-in, chat, activities, nutrition, progress, profile, psychologist pages
+- Custom 'garden growth' design system with signature growth-meter visual

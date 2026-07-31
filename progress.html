@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Progress — Mood Garden</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <nav class="sidenav" id="sidenav-root"></nav>
+    <main class="main-content">
+      <h2>Your Progress</h2>
+      <div class="card-grid grid-2 mb-24">
+        <div class="card stat">
+          <div class="stat-value" id="total-completed">--</div>
+          <div class="stat-label">Activities Completed</div>
+        </div>
+        <div class="card stat">
+          <div class="stat-value" id="active-days">--</div>
+          <div class="stat-label">Active Days</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Recent Activity</h3>
+        <div id="recent-list"></div>
+      </div>
+    </main>
+  </div>
+  <script src="/static/js/api.js"></script>
+  <script src="/static/js/nav.js"></script>
+  <script>
+    if (Auth.requireAuth()) { renderSidenav("Progress"); loadProgress(); }
+    async function loadProgress() {
+      const data = await apiFetch("/activities/progress");
+      document.getElementById("total-completed").textContent = data.total_completed;
+      document.getElementById("active-days").textContent = data.active_days;
+      const root = document.getElementById("recent-list");
+      if (data.recent.length === 0) {
+        root.innerHTML = `<p class="text-muted">No activities completed yet — visit the Activities page to get started.</p>`;
+        return;
+      }
+      root.innerHTML = data.recent.map(r => `
+        <div class="activity-item done">
+          <span>${r.activity_name} <span class="small text-muted">(Day ${r.day_number})</span></span>
+          <span class="small text-muted">${formatDate(r.completed_at)}</span>
+        </div>
+      `).join("");
+    }
+  </script>
+</body>
+</html>

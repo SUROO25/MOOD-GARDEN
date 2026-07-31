@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard — Mood Garden</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <nav class="sidenav" id="sidenav-root"></nav>
+    <main class="main-content">
+      <div class="flex-between mb-24">
+        <div>
+          <h2 id="welcome-heading">Welcome back</h2>
+          <p class="text-muted">Here's how your garden is growing today.</p>
+        </div>
+        <a href="/checkin.html" class="btn btn-honey">Quick check-in</a>
+      </div>
+
+      <div id="no-data-card" class="card hidden mb-24">
+        <h3>Your garden is just getting started 🌱</h3>
+        <p>No check-ins yet. A quick emoji or voice check-in takes a few seconds and unlocks your dashboard.</p>
+        <a href="/checkin.html" class="btn btn-primary">Do your first check-in</a>
+      </div>
+
+      <div id="dashboard-content" class="hidden">
+        <div class="card-grid grid-2 mb-24">
+          <div class="card">
+            <div class="flex-between mb-16">
+              <h3 style="margin:0;">Wellness Growth</h3>
+              <span id="category-badge" class="badge badge-moderate">—</span>
+            </div>
+            <div class="growth-meter">
+              <div class="growth-stem-wrap" id="growth-meter"></div>
+              <div class="growth-meta">
+                <div class="stat">
+                  <div class="stat-value" id="wellness-score">--</div>
+                  <div class="stat-label">Wellness Score</div>
+                </div>
+                <div class="stat mt-16">
+                  <div class="stat-value" id="stress-level">--%</div>
+                  <div class="stat-label">Estimated Stress Level</div>
+                </div>
+                <p class="small mt-8">Mood trend: <strong id="mood-trend">Stable</strong></p>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>Sub-scores</h3>
+            <div class="card-grid grid-2" style="gap:14px;">
+              <div class="stat"><div class="stat-value" style="font-size:1.6rem;" id="sleep-score">--</div><div class="stat-label">Sleep</div></div>
+              <div class="stat"><div class="stat-value" style="font-size:1.6rem;" id="activity-score">--</div><div class="stat-label">Activity</div></div>
+              <div class="stat"><div class="stat-value" style="font-size:1.6rem;" id="screen-score">--</div><div class="stat-label">Screen Balance</div></div>
+              <div class="stat"><div class="stat-value" style="font-size:1.6rem;" id="mood-score">--</div><div class="stat-label">Mood</div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card mb-24">
+          <h3>Weekly Stress &amp; Wellness Trend</h3>
+          <canvas id="trend-chart" height="90"></canvas>
+        </div>
+
+        <div class="card">
+          <h3>Today's Suggestions</h3>
+          <div id="recommendations" class="card-grid grid-2"></div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+  <script src="/static/js/api.js"></script>
+  <script src="/static/js/nav.js"></script>
+  <script>
+    if (Auth.requireAuth()) {
+      renderSidenav("Dashboard");
+      const user = Auth.getUser();
+      document.getElementById("welcome-heading").textContent = `Welcome back, ${user.name.split(" ")[0]}`;
+      loadDashboard();
+    }
+
+    async function loadDashboard() {
+      try {
+        const summary = await apiFetch("/dashboard/summary");
+        if (!summary.has_data) {
+          document.getElementById("no-data-card").classList.remove("hidden");
+          return;
+        }
+        document.getElementById("dashboard-content").classList.remove("hidden");
+        const s = summary.latest;
+
+        document.getElementById("wellness-score").textContent = Math.round(s.wellness_score);
+        document.getElementById("stress-level").textContent = Math.round(s.stress_level) + "%";
+        document.getElementById("sleep-score").textContent = Math.round(s.sleep_score);
+        document.getElementById("activity-score").textContent = Math.round(s.activity_score);
+        document.getElementById("screen-score").textContent = Math.round(s.screen_score);
+        document.getElementById("mood-score").textContent = Math.round(s.mood_score);
+        document.getElementById("mood-trend").textContent = summary.mood_trend;
+
+        const badge = document.getElementById("category-badge");
+        badge.textContent = s.category;
+        badge.className = "badge " + categoryBadgeClass(s.category);
+
+        renderGrowthMeter("growth-meter", s.wellness_score);
+
+        const recsRoot = document.getElementById("recommendations");
+        recsRoot.innerHTML = summary.recommendations.map(r => `
+          <div class="card" style="box-shadow:none; border-color: var(--line);">
+            <span class="chip">${r.trigger}</span>
+            <h4 class="mt-8">${r.category}</h4>
+            <ul style="margin:0; padding-left: 18px; color: var(--ink-soft);">
+              ${r.suggestions.map(s => `<li>${s}</li>`).join("")}
+            </ul>
+          </div>
+        `).join("");
+
+        loadChart();
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    async function loadChart() {
+      const data = await apiFetch("/dashboard/charts?days=30");
+      const ctx = document.getElementById("trend-chart");
+      new Chart(ctx, {
+        type: "line",
+        data: {
+          labels: data.labels,
+          datasets: [
+            { label: "Wellness Score", data: data.wellness_score, borderColor: "#45573F", backgroundColor: "rgba(69,87,63,0.08)", tension: 0.35, fill: true },
+            { label: "Stress Level", data: data.stress_level, borderColor: "#C1666B", backgroundColor: "rgba(193,102,107,0.08)", tension: 0.35, fill: true },
+          ],
+        },
+        options: {
+          responsive: true,
+          scales: { y: { min: 0, max: 100 } },
+          plugins: { legend: { position: "bottom" } },
+        },
+      });
+    }
+  </script>
+</body>
+</html>

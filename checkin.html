@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Check-in — Mood Garden</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <nav class="sidenav" id="sidenav-root"></nav>
+    <main class="main-content">
+      <h2>How are you, right now?</h2>
+      <p class="text-muted">Pick whichever feels easiest — it takes a few seconds.</p>
+
+      <div class="card mb-24">
+        <h3>Tap an emoji</h3>
+        <div class="emoji-row">
+          <button class="emoji-btn" data-emoji="😀">😀</button>
+          <button class="emoji-btn" data-emoji="😌">😌</button>
+          <button class="emoji-btn" data-emoji="😐">😐</button>
+          <button class="emoji-btn" data-emoji="😔">😔</button>
+          <button class="emoji-btn" data-emoji="😫">😫</button>
+          <button class="emoji-btn" data-emoji="😭">😭</button>
+        </div>
+
+        <hr class="divider">
+        <p class="small text-muted mb-8">Optional — helps sharpen your score (skip anything you don't know):</p>
+        <div class="card-grid grid-3">
+          <div class="field" style="margin-bottom:0;">
+            <label>Sleep last night (hrs)</label>
+            <input type="number" id="sleep-hours" min="0" max="14" step="0.5" placeholder="e.g. 7">
+          </div>
+          <div class="field" style="margin-bottom:0;">
+            <label>Screen time today (hrs)</label>
+            <input type="number" id="screen-hours" min="0" max="24" step="0.5" placeholder="e.g. 5">
+          </div>
+          <div class="field" style="margin-bottom:0;">
+            <label>Activity today (min)</label>
+            <input type="number" id="activity-min" min="0" max="300" step="5" placeholder="e.g. 20">
+          </div>
+        </div>
+
+        <button class="btn btn-primary mt-16" id="submit-emoji-btn" disabled>Submit check-in</button>
+      </div>
+
+      <div class="card mb-24">
+        <h3>Or just talk to Mood Garden</h3>
+        <p class="text-muted small">Speak using your device's microphone, or type how you're feeling — same effort, deeper insight.</p>
+        <div class="flex gap-12 mb-16">
+          <button class="btn btn-outline" id="mic-btn">🎤 Speak</button>
+          <span class="small text-muted" id="mic-status"></span>
+        </div>
+        <textarea id="voice-text" rows="3" placeholder="e.g. Pretty stressed about my exam next week, haven't been sleeping great." style="width:100%; padding:12px; border-radius: 12px; border: 1.5px solid var(--line);"></textarea>
+        <button class="btn btn-primary mt-16" id="submit-text-btn">Submit</button>
+      </div>
+
+      <div id="result-card" class="card hidden">
+        <h3>Here's your update 🌱</h3>
+        <div class="flex gap-20 mb-16" style="align-items:center;">
+          <span class="badge" id="result-badge">—</span>
+          <span>Stress level: <strong id="result-stress">--%</strong></span>
+          <span>Wellness score: <strong id="result-wellness">--</strong></span>
+        </div>
+        <div id="result-recs"></div>
+        <a href="/dashboard.html" class="btn btn-honey mt-16">View full dashboard</a>
+      </div>
+    </main>
+  </div>
+
+  <script src="/static/js/api.js"></script>
+  <script src="/static/js/nav.js"></script>
+  <script>
+    if (Auth.requireAuth()) { renderSidenav("Check-in"); }
+
+    let selectedEmoji = null;
+    document.querySelectorAll(".emoji-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".emoji-btn").forEach(b => b.classList.remove("selected"));
+        btn.classList.add("selected");
+        selectedEmoji = btn.dataset.emoji;
+        document.getElementById("submit-emoji-btn").disabled = false;
+      });
+    });
+
+    function optionalExtras() {
+      const sleep = document.getElementById("sleep-hours").value;
+      const screen = document.getElementById("screen-hours").value;
+      const activity = document.getElementById("activity-min").value;
+      return {
+        sleep_hours: sleep ? parseFloat(sleep) : null,
+        screen_time_hours: screen ? parseFloat(screen) : null,
+        activity_minutes: activity ? parseFloat(activity) : null,
+      };
+    }
+
+    function showResult(payload) {
+      const card = document.getElementById("result-card");
+      card.classList.remove("hidden");
+      card.scrollIntoView({ behavior: "smooth" });
+      const scores = payload.scores;
+      document.getElementById("result-stress").textContent = Math.round(scores.stress_level) + "%";
+      document.getElementById("result-wellness").textContent = Math.round(scores.wellness_score);
+      const badge = document.getElementById("result-badge");
+      badge.textContent = scores.category;
+      badge.className = "badge " + categoryBadgeClass(scores.category);
+
+      document.getElementById("result-recs").innerHTML = payload.recommendations.map(r => `
+        <div class="mt-8">
+          <strong>${r.category}</strong>
+          <ul style="margin:4px 0 0; padding-left:18px; color: var(--ink-soft);">
+            ${r.suggestions.map(s => `<li>${s}</li>`).join("")}
+          </ul>
+        </div>
+      `).join("");
+    }
+
+    document.getElementById("submit-emoji-btn").addEventListener("click", async (e) => {
+      const btn = e.target; btn.disabled = true; btn.textContent = "Submitting...";
+      try {
+        const payload = await apiFetch("/checkin/emoji", {
+          method: "POST",
+          body: { emoji: selectedEmoji, ...optionalExtras() },
+        });
+        showResult(payload);
+      } catch (err) {
+        alert(err.message || "Could not submit check-in.");
+      } finally {
+        btn.disabled = false; btn.textContent = "Submit check-in";
+      }
+    });
+
+    document.getElementById("submit-text-btn").addEventListener("click", async (e) => {
+      const text = document.getElementById("voice-text").value.trim();
+      if (!text) { alert("Type or speak something first."); return; }
+      const btn = e.target; btn.disabled = true; btn.textContent = "Submitting...";
+      try {
+        const payload = await apiFetch("/checkin/text", {
+          method: "POST",
+          body: { text, ...optionalExtras() },
+        });
+        showResult(payload);
+      } catch (err) {
+        alert(err.message || "Could not submit check-in.");
+      } finally {
+        btn.disabled = false; btn.textContent = "Submit";
+      }
+    });
+
+    // Web Speech API voice input (browser-native, no server audio needed)
+    const micBtn = document.getElementById("mic-btn");
+    const micStatus = document.getElementById("mic-status");
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      micBtn.disabled = true;
+      micStatus.textContent = "Voice input isn't supported in this browser — type instead.";
+    } else {
+      micBtn.addEventListener("click", () => {
+        const recognition = new SpeechRecognition();
+        recognition.lang = "en-US";
+        recognition.onstart = () => { micStatus.textContent = "Listening..."; };
+        recognition.onerror = () => { micStatus.textContent = "Couldn't hear that — try typing instead."; };
+        recognition.onresult = (event) => {
+          const transcript = event.results[0][0].transcript;
+          document.getElementById("voice-text").value = transcript;
+          micStatus.textContent = "Got it!";
+        };
+        recognition.start();
+      });
+    }
+  </script>
+</body>
+</html>
