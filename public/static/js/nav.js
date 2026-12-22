@@ -16,7 +16,7 @@ function renderSidenav(active) {
     <a href="/dashboard.html" class="brand"><span class="brand-mark"></span> Mood Garden</a>
     ${items.map(i => `<a href="${i.href}" class="${active === i.label ? 'active' : ''}">${i.icon} ${i.label}</a>`).join("")}
     <hr class="divider" style="border-color: rgba(255,255,255,0.08); background:none;">
-    <div class="small" style="color:#A9BE9E; padding: 0 14px;">${user ? user.name : ""}</div>
+    <div class="small" style="color:#A9BE9E; padding: 0 14px;">${user ? escapeHtml(user.name) : ""}</div>
     <a href="#" id="logout-link">🚪 Logout</a>
   `;
   const logoutLink = document.getElementById("logout-link");

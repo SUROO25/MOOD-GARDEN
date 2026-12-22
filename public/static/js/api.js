@@ -84,6 +84,10 @@ async function tryRefreshToken() {
   }
 }
 
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
 function showError(el, message) {
   if (!el) return;
   el.textContent = message;
@@ -107,6 +111,6 @@ function categoryBadgeClass(category) {
 
 function formatDate(iso) {
   if (!iso) return "";
-  const d = new Date(iso);
+  const d = new Date(iso.endsWith("Z") ? iso : iso + "Z"); // server times are UTC
   return d.toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 }

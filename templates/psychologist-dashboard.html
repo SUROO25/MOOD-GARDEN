@@ -52,10 +52,10 @@
       root.innerHTML = data.students.map(s => `
         <div class="card" style="cursor:pointer;" data-id="${s.id}">
           <div class="flex-between">
-            <h4 style="margin:0;">${s.name}</h4>
+            <h4 style="margin:0;">${escapeHtml(s.name)}</h4>
             ${s.latest_category ? `<span class="badge ${categoryBadgeClass(s.latest_category)}">${s.latest_category}</span>` : ""}
           </div>
-          <p class="small text-muted">${s.email}</p>
+          <p class="small text-muted">${escapeHtml(s.email)}</p>
           <p class="small text-muted">Last check-in: ${s.last_checkin ? formatDate(s.last_checkin) : "—"}</p>
         </div>
       `).join("");
@@ -88,7 +88,7 @@
 
       document.getElementById("report-checkins").innerHTML = data.recent_checkins.map(c => `
         <div class="activity-item">
-          <span>${c.emoji || (c.text ? c.text.slice(0, 60) : c.type)}</span>
+          <span>${escapeHtml(c.emoji || (c.text ? c.text.slice(0, 60) : c.type))}</span>
           <span class="small text-muted">${formatDate(c.timestamp)}</span>
         </div>
       `).join("") || `<p class="text-muted small">No check-ins yet.</p>`;

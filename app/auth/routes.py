@@ -1,3 +1,4 @@
+import os
 import re
 from datetime import datetime
 from flask import Blueprint, request, jsonify
@@ -28,6 +29,8 @@ def register():
 
     if not name or not email or not password:
         return jsonify({"error": "name, email and password are required"}), 400
+    if "<" in name + email or ">" in name + email:
+        return jsonify({"error": "name and email cannot contain < or >"}), 400
     if not EMAIL_RE.match(email):
         return jsonify({"error": "invalid email address"}), 400
     if len(password) < 8:
@@ -36,6 +39,8 @@ def register():
         return jsonify({"error": "privacy consent is required to create an account"}), 400
     if role not in ("student", "psychologist"):
         role = "student"
+    if role == "psychologist" and os.environ.get("ALLOW_PSYCHOLOGIST_SIGNUP") != "1":
+        return jsonify({"error": "psychologist sign-up is closed. Ask the site owner."}), 403
 
     if User.query.filter_by(email=email).first():
         return jsonify({"error": "an account with this email already exists"}), 409
@@ -100,20 +105,16 @@ def forgot_password():
     email = (data.get("email") or "").strip().lower()
     user = User.query.filter_by(email=email).first()
 
-    # Always return 200 regardless of whether the email exists, to avoid
-    # leaking which emails are registered.
-    if user:
+    # Same reply whether or not the email exists, so accounts are not revealed.
+    message = {"message": "Password reset by email is not set up yet. Please contact the site owner."}
+    # The token is shown only for local testing. Never enable this on a public site.
+    show_token = os.environ.get("ALLOW_DEV_RESET") == "1" and not os.environ.get("VERCEL")
+    if user and show_token:
         reset = PasswordResetToken(user_id=user.id)
         db.session.add(reset)
         db.session.commit()
-        # NOTE: no email provider configured in this MVP — in production this
-        # token would be emailed. For local dev/demo, it's returned directly.
-        return jsonify({
-            "message": "if that email exists, a reset link has been generated",
-            "dev_reset_token": reset.token,
-        })
-
-    return jsonify({"message": "if that email exists, a reset link has been generated"})
+        message["dev_reset_token"] = reset.token
+    return jsonify(message)
 
 
 @auth_bp.post("/reset-password")
